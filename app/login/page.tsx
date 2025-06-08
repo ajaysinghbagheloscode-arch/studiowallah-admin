@@ -32,6 +32,9 @@ export default function LoginPage() {
         localStorage.setItem("isAuthenticated", "true")
         localStorage.setItem("user", JSON.stringify({ email, role: "admin" }))
         router.push("/dashboard")
+        setTimeout(() => {
+          window.location.reload();
+        }, 100);
       } else {
         setError("Invalid email or password")
       }
