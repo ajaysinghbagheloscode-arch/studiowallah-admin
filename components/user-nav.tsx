@@ -16,19 +16,27 @@ import { useRouter } from "next/navigation"
 
 export function UserNav() {
   const router = useRouter();
-  function useLogout() {
-  
-    return async () => {
-      try {
-        await apiClient("POST", "/api/auth/logout") // your backend logout route
-        localStorage.removeItem("isAuthenticated")
-        localStorage.removeItem("user")
-        router.push("/login")
-      } catch (error) {
-        console.error("Logout failed:", error)
-      }
+ function useLogout() {
+  // const router = useRouter();
+
+  return async () => {
+    try {
+      await apiClient("POST", "/api/auth/logout"); // this clears cookie on backend
+
+      // Clear localStorage
+      localStorage.removeItem("isAuthenticated");
+      localStorage.removeItem("user");
+
+      // Optional: Clear other non-HttpOnly cookies (if any)
+      document.cookie = "nonHttpOnlyCookie=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
+
+      // Redirect
+      router.push("/login");
+    } catch (error) {
+      console.error("Logout failed:", error);
     }
-  }
+  };
+}
   const logout = useLogout()
 
   return (
