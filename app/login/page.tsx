@@ -27,7 +27,7 @@ export default function LoginPage() {
     setError("")
 
     try {
-      const response = await apiClient("POST","/api/auth/login", {email,password} )
+      const response = await apiClient("POST", "/api/auth/login", { email, password })
       if (response.ok) {
         localStorage.setItem("isAuthenticated", "true")
         localStorage.setItem("user", JSON.stringify({ email, role: "admin" }))
