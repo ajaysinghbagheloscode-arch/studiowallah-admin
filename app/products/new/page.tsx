@@ -29,7 +29,7 @@ export default function NewProductPage() {
   const [categories, setCategories] = useState<Array<{ _id: string; name: string }>>([])
   const [subCategories, setSubCategories] = useState<Array<{ _id: string; name: string }>>([])
   const [selectedcategoryid, setSelectedCategoryId] = useState<string>("")
-  const [selectedsubcategoryid, setSelectedSubCategoryId] = useState<string>("")
+  const [selectedsubcategoryid, setSelectedSubCategoryId] = useState(null)
 
   const [variant, setVariant] = useState({
     title:"",
@@ -96,7 +96,9 @@ export default function NewProductPage() {
     formDataToSend.append("title", formData.title);
     formDataToSend.append("description", formData.description);
     formDataToSend.append("categoryId", selectedcategoryid);
-    formDataToSend.append("subCategoryId", selectedsubcategoryid);
+    if (selectedsubcategoryid) {
+      formDataToSend.append("subCategoryId", selectedsubcategoryid);
+    }
 
     // Append product images
     formData.images.forEach((image) => {
@@ -210,22 +212,24 @@ export default function NewProductPage() {
                   <div className="space-y-2">
                     <Label htmlFor="subCategoryId">Subcategory</Label>
                     <Select
-                      value={selectedsubcategoryid}
-                      onValueChange={setSelectedSubCategoryId}
-                      disabled={subCategories?.length == 0}
-                      required
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select a subcategory" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {subCategories.map((subCategory) => (
-                          <SelectItem key={subCategory._id} value={subCategory._id}>
-                            {subCategory.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+  value={selectedsubcategoryid ?? ""}
+  onValueChange={(value) => {
+    setSelectedSubCategoryId(value === "none" ? null : value);
+  }}
+  disabled={subCategories?.length == 0}
+>
+  <SelectTrigger>
+    <SelectValue placeholder="Select a subcategory (optional)" />
+  </SelectTrigger>
+  <SelectContent>
+    <SelectItem value="none">None</SelectItem>
+    {subCategories.map((subCategory) => (
+      <SelectItem key={subCategory._id} value={subCategory._id}>
+        {subCategory.name}
+      </SelectItem>
+    ))}
+  </SelectContent>
+</Select>
                   </div>
                 </div>
               </CardContent>
