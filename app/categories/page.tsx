@@ -15,7 +15,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-// import { subCategories } from "@/lib/data"
 import { apiClient } from "@/utils/FetchNodeServices"
 
 
