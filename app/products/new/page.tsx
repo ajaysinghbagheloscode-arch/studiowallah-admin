@@ -12,7 +12,6 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Switch } from "@/components/ui/switch"
 import { MultiFileUpload } from "@/components/ui/multi-file-upload"
 import { apiClient } from "@/utils/FetchNodeServices"
 import toast from 'react-hot-toast'
@@ -24,23 +23,11 @@ export default function NewProductPage() {
   const [formData, setFormData] = useState({
     title: "",
     description: "",
+    stock: "",
     images: [null] as (File | null)[],
   })
   const [categories, setCategories] = useState<Array<{ _id: string; name: string }>>([])
-  const [subCategories, setSubCategories] = useState<Array<{ _id: string; name: string }>>([])
   const [selectedcategoryid, setSelectedCategoryId] = useState<string | null>(null)
-  const [selectedsubcategoryid, setSelectedSubCategoryId] = useState<string | null>(null)
-
-  const [variant, setVariant] = useState({
-    title:"",
-    description: "",
-    price: "",
-    color: "",
-    images: [null] as (File | null)[],
-    stock: "",
-    descriptionsecond: "",
-    isGift: false,
-  })
 
   const fetchCategory = async () => {
     try {
@@ -55,37 +42,13 @@ export default function NewProductPage() {
     fetchCategory();
   }, [])
 
-  useEffect(() => {
-    if (selectedcategoryid) {
-      fetchSubcategoriesByCategoryId(selectedcategoryid);
-    }
-  }, [selectedcategoryid]);
-
-  const fetchSubcategoriesByCategoryId = async (categoryId: string) => {
-    try {
-      const response = await apiClient("GET", `/api/subcategory/${categoryId}`, null, false);
-      setSubCategories(response.data);
-    } catch (error: any) {
-      console.error("Subcategory fetch error:", error.message);
-      toast.error("No subcategory !!")
-    }
-  };
-
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target
     setFormData((prev) => ({ ...prev, [name]: value }))
   }
 
-  const handleVariantChange = (field: string, value: any) => {
-    setVariant(prev => ({ ...prev, [field]: value }))
-  }
-
   const handleImagesChange = (files: (File | null)[]) => {
     setFormData((prev) => ({ ...prev, images: files }))
-  }
-
-  const handleVariantImagesChange = (files: (File | null)[]) => {
-    setVariant(prev => ({ ...prev, images: files }))
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -95,34 +58,16 @@ export default function NewProductPage() {
     const formDataToSend = new FormData()
     formDataToSend.append("title", formData.title);
     formDataToSend.append("description", formData.description);
+    formDataToSend.append("stock", formData.stock);
+    
     if (selectedcategoryid) {
       formDataToSend.append("categoryId", selectedcategoryid);
-    }
-    if (selectedsubcategoryid) {
-      formDataToSend.append("subCategoryId", selectedsubcategoryid);
     }
 
     // Append product images
     formData.images.forEach((image) => {
       if (image) {
         formDataToSend.append(`images`, image)
-      }
-    })
-
-    // Append variant data
-    formDataToSend.append('titlev', variant.title);
-    formDataToSend.append('vDescription', variant.description);
-    formDataToSend.append('descriptionsecond', variant.descriptionsecond);
-    formDataToSend.append('price', variant.price);
-    formDataToSend.append('color', variant.color);
-    formDataToSend.append('stock', variant.stock);
-    formDataToSend.append('isGift', variant.isGift.toString());
-
-
-    // Append variant images
-    variant.images.forEach((image) => {
-      if (image) {
-        formDataToSend.append(`variantImages`, image)
       }
     })
 
@@ -159,7 +104,6 @@ export default function NewProductPage() {
           <TabsList>
             <TabsTrigger value="details">Product Details</TabsTrigger>
             <TabsTrigger value="images">Images</TabsTrigger>
-            <TabsTrigger value="variant">Variant</TabsTrigger>
           </TabsList>
 
           <TabsContent value="details" className="space-y-4 mt-4">
@@ -212,26 +156,17 @@ export default function NewProductPage() {
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="subCategoryId">Subcategory</Label>
-                    <Select
-  value={selectedsubcategoryid ?? ""}
-  onValueChange={(value) => {
-    setSelectedSubCategoryId(value === "none" ? null : value);
-  }}
-  disabled={subCategories?.length == 0}
->
-  <SelectTrigger>
-    <SelectValue placeholder="Select a subcategory (optional)" />
-  </SelectTrigger>
-  <SelectContent>
-    <SelectItem value="none">None</SelectItem>
-    {subCategories.map((subCategory) => (
-      <SelectItem key={subCategory._id} value={subCategory._id}>
-        {subCategory.name}
-      </SelectItem>
-    ))}
-  </SelectContent>
-</Select>
+                    <Label htmlFor="stock">Stock Quantity</Label>
+                    <Input
+                      id="stock"
+                      name="stock"
+                      type="number"
+                      min="0"
+                      placeholder="Enter stock quantity"
+                      value={formData.stock}
+                      onChange={handleChange}
+                      required
+                    />
                   </div>
                 </div>
               </CardContent>
@@ -250,115 +185,13 @@ export default function NewProductPage() {
             <Card>
               <CardHeader>
                 <CardTitle>Product Images</CardTitle>
-                <CardDescription>Upload images for the product</CardDescription>
+                <CardDescription>Upload images for the product (maximum 10 images)</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <MultiFileUpload values={formData.images} onChange={handleImagesChange} />
               </CardContent>
               <CardFooter className="flex justify-between">
                 <Button type="button" variant="outline" onClick={() => setActiveTab("details")}>
-                  Back
-                </Button>
-                <Button type="button" onClick={() => setActiveTab("variant")}>
-                  Next: Variant
-                </Button>
-              </CardFooter>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="variant" className="space-y-4 mt-4">
-            <Card>
-              <CardHeader>
-                <CardTitle>Product Variant</CardTitle>
-                <CardDescription>Add variant details for the product</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="border rounded-lg p-4 space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="variant-title">Title <span>(Optional)</span></Label>
-                      <Input
-                        id="variant-title"
-                        placeholder="e.g., Black, 128GB"
-                        value={variant.title}
-                        onChange={(e) => handleVariantChange("title", e.target.value)}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="variant-description">Description</Label>
-                      <Input
-                        id="variant-description"
-                        placeholder="e.g., Black, 128GB"
-                        value={variant.description}
-                        onChange={(e) => handleVariantChange("description", e.target.value)}
-                        required
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="variant-color">Color</Label>
-                      <Input
-                        id="variant-color"
-                        placeholder="e.g., black, red, blue"
-                        value={variant.color}
-                        onChange={(e) => handleVariantChange("color", e.target.value)}
-                        required
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="variant-price">Price</Label>
-                      <Input
-                        id="variant-price"
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        placeholder="Enter price"
-                        value={variant.price}
-                        onChange={(e) => handleVariantChange("price", e.target.value)}
-                        required
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="variant-stock">Stock</Label>
-                      <Input
-                        id="variant-stock"
-                        type="number"
-                        min="0"
-                        placeholder="Enter stock quantity"
-                        value={variant.stock}
-                        onChange={(e) => handleVariantChange("stock", e.target.value)}
-                        required
-                      />
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="variant-descriptionsecond">Description second</Label>
-                    <Input
-                      id="variant-descriptionsecond"
-                      placeholder="e.g., Designed to impress every day, A perfect gift for your loved ones, Made with care and quality"
-                      value={variant.descriptionsecond}
-                      onChange={(e) => handleVariantChange("descriptionsecond", e.target.value)}
-                      required
-                    />
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Switch
-                      id="variant-isGift"
-                      checked={variant.isGift}
-                      onCheckedChange={(checked) => handleVariantChange("isGift", checked)}
-                    />
-                    <Label htmlFor="variant-isGift">Available as gift</Label>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Variant Images</Label>
-                    <MultiFileUpload
-                      values={variant.images}
-                      onChange={handleVariantImagesChange}
-                    />
-                  </div>
-                </div>
-              </CardContent>
-              <CardFooter className="flex justify-between">
-                <Button type="button" variant="outline" onClick={() => setActiveTab("images")}>
                   Back
                 </Button>
                 <Button type="submit" disabled={isLoading}>
