@@ -28,7 +28,6 @@ export default function NewProductPage() {
   })
   const [categories, setCategories] = useState<Array<{ _id: string; name: string }>>([])
   const [subCategories, setSubCategories] = useState<Array<{ _id: string; name: string }>>([])
-  const [selectedcategoryid, setSelectedCategoryId] = useState<string>("")
   const [selectedsubcategoryid, setSelectedSubCategoryId] = useState<string | null>(null)
 
   const [variant, setVariant] = useState({
