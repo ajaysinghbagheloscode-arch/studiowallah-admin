@@ -28,6 +28,7 @@ export default function NewProductPage() {
   })
   const [categories, setCategories] = useState<Array<{ _id: string; name: string }>>([])
   const [subCategories, setSubCategories] = useState<Array<{ _id: string; name: string }>>([])
+  const [selectedcategoryid, setSelectedCategoryId] = useState<string | null>(null)
   const [selectedsubcategoryid, setSelectedSubCategoryId] = useState<string | null>(null)
 
   const [variant, setVariant] = useState({
@@ -94,7 +95,9 @@ export default function NewProductPage() {
     const formDataToSend = new FormData()
     formDataToSend.append("title", formData.title);
     formDataToSend.append("description", formData.description);
-    formDataToSend.append("categoryId", selectedcategoryid);
+    if (selectedcategoryid) {
+      formDataToSend.append("categoryId", selectedcategoryid);
+    }
     if (selectedsubcategoryid) {
       formDataToSend.append("subCategoryId", selectedsubcategoryid);
     }
@@ -192,7 +195,7 @@ export default function NewProductPage() {
                   <div className="space-y-2">
                     <Label htmlFor="categoryId">Category</Label>
                     <Select
-                      value={selectedcategoryid}
+                      value={selectedcategoryid ?? ""}
                       onValueChange={setSelectedCategoryId}
                       required
                     >
