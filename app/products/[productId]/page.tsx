@@ -28,11 +28,10 @@ interface Product {
   title: string;
   description: string;
   categoryId: string;
-  subCategoryId: string;
   category?: { name: string, _id: string };
-  subCategory?: { name: string, _id: string };
   images: string[];
   stock: number;
+  price: number;
 }
 
 export default function ProductPage({ params }: { params: { productId: string } }) {
@@ -49,10 +48,10 @@ export default function ProductPage({ params }: { params: { productId: string } 
   const [producttitle, setProductTitle] = useState('')
   const [productdescription, setProductDescription] = useState('')
   const [productStock, setProductStock] = useState('')
+  const [productPrice, setProductPrice] = useState('')
   const [productimages, setProductImages] = useState<File[]>([]);
   const [isproductupdatingmessage, setisProductUpdatingMessage] = useState(false)
   
-  // Image management states
   const [isAddImagesDialogOpen, setIsAddImagesDialogOpen] = useState(false)
   const [isRemoveImagesDialogOpen, setIsRemoveImagesDialogOpen] = useState(false)
   const [newImages, setNewImages] = useState<File[]>([])
@@ -71,14 +70,13 @@ export default function ProductPage({ params }: { params: { productId: string } 
     }
   }
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files) return;
+  // const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  //   const files = e.target.files;
+  //   if (!files) return;
 
-    // Convert FileList to Array
-    const selectedFiles = Array.from(files);
-    setProductImages(selectedFiles);
-  };
+  //   const selectedFiles = Array.from(files);
+  //   setProductImages(selectedFiles);
+  // };
 
   const handleNewImagesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -130,10 +128,11 @@ export default function ProductPage({ params }: { params: { productId: string } 
     }
 
     setIsRemovingImages(true);
+    console.log("image urls", selectedImageUrls)
     try {
       const response = await apiClient("DELETE", `/api/product/${productId}/images/remove`, {
-        imageUrls: selectedImageUrls
-      }, true);
+        data: selectedImageUrls
+      });
       toast.success(response.message || "Images removed successfully");
       fetchProduct();
       setIsRemoveImagesDialogOpen(false);
@@ -226,23 +225,16 @@ export default function ProductPage({ params }: { params: { productId: string } 
     setProductTitle(products.title);
     setProductDescription(products.description);
     setProductStock(products.stock.toString());
+    setProductPrice(products.price.toString());
 
     if (products.category?._id) {
       setSelectedCategoryId(products.category._id);
       fetchSubcategoriesByCategoryId(products.category._id);
     }
 
-    if (products.subCategory?._id) {
-      setSelectedSubCategoryId(products.subCategory._id);
-    }
-
     fetchCategory();
     setIsEditProductOpen(true);
   };
-
-  const handleChangeSubCategory = (value: string) => {
-    setSelectedSubCategoryId(value)
-  }
 
   const handleProductEditSubmit = async () => {
     setisProductUpdatingMessage(true)
@@ -252,6 +244,7 @@ export default function ProductPage({ params }: { params: { productId: string } 
       formDataToSend.append("description", productdescription);
       formDataToSend.append("category", selectedCategoryId);
       formDataToSend.append("stock", productStock);
+      formDataToSend.append("price", productPrice);
       if (selectedsubcategoryid) {
         formDataToSend.append("subCategory", selectedsubcategoryid);
       }
@@ -350,8 +343,8 @@ export default function ProductPage({ params }: { params: { productId: string } 
                   <p>{products?.category?.name || "Unknown"}</p>
                 </div>
                 <div>
-                  <h3 className="font-medium text-sm text-muted-foreground">Subcategory</h3>
-                  <p>{products?.subCategory?.name || "Unknown"}</p>
+                  <h3 className="font-medium text-sm text-muted-foreground">Price</h3>
+                  <p>₹{products?.price}</p>
                 </div>
                 <div>
                   <h3 className="font-medium text-sm text-muted-foreground">Stock</h3>
@@ -514,7 +507,6 @@ export default function ProductPage({ params }: { params: { productId: string } 
         </TabsContent>
       </Tabs>
 
-      {/* Edit Product Dialog */}
       <Dialog open={isEditProductOpen} onOpenChange={setIsEditProductOpen}>
         <DialogContent>
           <DialogHeader>
@@ -535,6 +527,15 @@ export default function ProductPage({ params }: { params: { productId: string } 
                 placeholder="Description"
                 value={productdescription}
                 onChange={(e) => setProductDescription(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Price</Label>
+              <Input
+                type="number"
+                placeholder="Enter price"
+                value={productPrice}
+                onChange={(e) => setProductPrice(e.target.value)}
               />
             </div>
             <div className="space-y-2">
@@ -565,29 +566,10 @@ export default function ProductPage({ params }: { params: { productId: string } 
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="subCategoryId">Subcategory</Label>
-              <Select
-                value={selectedsubcategoryid}
-                onValueChange={handleChangeSubCategory}
-                disabled={subCategories?.length == 0}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select a subcategory" />
-                </SelectTrigger>
-                <SelectContent>
-                  {subCategories.map((subCategory) => (
-                    <SelectItem key={subCategory._id} value={subCategory._id}>
-                      {subCategory.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
+            {/* <div className="space-y-2">
               <Label htmlFor="productImages">Update Product Images</Label>
               <Input id="productImages" type="file" multiple onChange={handleFileChange} />
-            </div>
+            </div> */}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsEditProductOpen(false)}>
@@ -600,7 +582,6 @@ export default function ProductPage({ params }: { params: { productId: string } 
         </DialogContent>
       </Dialog>
 
-      {/* Add Images Dialog */}
       <Dialog open={isAddImagesDialogOpen} onOpenChange={setIsAddImagesDialogOpen}>
         <DialogContent>
           <DialogHeader>
@@ -655,7 +636,6 @@ export default function ProductPage({ params }: { params: { productId: string } 
         </DialogContent>
       </Dialog>
 
-      {/* Remove Images Dialog */}
       <Dialog open={isRemoveImagesDialogOpen} onOpenChange={setIsRemoveImagesDialogOpen}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>

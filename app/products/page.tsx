@@ -23,6 +23,7 @@ type Product = {
   _id: string
   title: string
   description: string
+  price: number
   images: string[]
   category?: Category
   stock: number
@@ -95,6 +96,14 @@ export default function ProductsPage() {
     }
   };
 
+  // Format price to currency
+  const formatPrice = (price: number) => {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR'
+    }).format(price)
+  }
+
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
       <div className="flex items-center justify-between">
@@ -121,8 +130,9 @@ export default function ProductsPage() {
               <TableHead className="w-[80px]">Image</TableHead>
               <TableHead>Name</TableHead>
               <TableHead>Category</TableHead>
+              <TableHead>Price</TableHead>
               <TableHead>Stock</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead className="text-center">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -139,6 +149,7 @@ export default function ProductsPage() {
                 </TableCell>
                 <TableCell className="font-medium">{product.title}</TableCell>
                 <TableCell>{product?.category?.name}</TableCell>
+                <TableCell className="font-semibold">{formatPrice(product.price)}</TableCell>
                 <TableCell>{product.stock}</TableCell>
                 <TableCell className="text-right place-items-center">
                   <Link href={`/products/${product._id}`} className="flex "><Edit className="h-4 w-4" /></Link>

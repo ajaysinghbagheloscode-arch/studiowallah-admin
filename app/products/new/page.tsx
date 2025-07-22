@@ -23,6 +23,7 @@ export default function NewProductPage() {
   const [formData, setFormData] = useState({
     title: "",
     description: "",
+    price: "",
     stock: "",
     images: [null] as (File | null)[],
   })
@@ -58,6 +59,7 @@ export default function NewProductPage() {
     const formDataToSend = new FormData()
     formDataToSend.append("title", formData.title);
     formDataToSend.append("description", formData.description);
+    formDataToSend.append("price", formData.price);
     formDataToSend.append("stock", formData.stock);
     
     if (selectedcategoryid) {
@@ -135,7 +137,7 @@ export default function NewProductPage() {
                     required
                   />
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="categoryId">Category</Label>
                     <Select
@@ -154,6 +156,20 @@ export default function NewProductPage() {
                         ))}
                       </SelectContent>
                     </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="price">Price</Label>
+                    <Input
+                      id="price"
+                      name="price"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      placeholder="Enter price"
+                      value={formData.price}
+                      onChange={handleChange}
+                      required
+                    />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="stock">Stock Quantity</Label>
