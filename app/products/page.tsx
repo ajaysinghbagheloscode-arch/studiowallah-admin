@@ -8,37 +8,27 @@ import { Plus, Edit } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { products, categories, subCategories } from "@/lib/data"
 import { apiClient } from "@/utils/FetchNodeServices"
 import Pagination from '@mui/material/Pagination';
 import Stack from '@mui/material/Stack';
 
-type Variant = {
-  price: number
-  stock: number
-}
-
-// Define the shape of category and subcategory objects
+// Define the shape of category object
 type Category = {
   _id: string
   name: string
 }
 
-type SubCategory = {
-  _id: string
-  name: string
-}
-
-// Define the main Product type
+// Define the main Product type to match your backend
 type Product = {
   _id: string
   title: string
   description: string
+  price: number
   images: string[]
   category?: Category
-  subCategory?: SubCategory
-  variants: Variant[]
+  stock: number
 }
+
 export default function ProductsPage() {
   const searchParams = useSearchParams()
   const searchQuery = searchParams.get("search") || ""
@@ -55,7 +45,7 @@ export default function ProductsPage() {
 
   const fetchProducts = async () => {
     try {
-      const res = await apiClient("GET", `/api/product?pagination=true&page=${page}&limit=${4}}`, null);
+      const res = await apiClient("GET", `/api/product?pagination=true&page=${page}&limit=${4}`, null);
       if (res.ok) {
         const data = res?.data || []
         setTotalPages(res.totalPages)
@@ -83,21 +73,11 @@ export default function ProductsPage() {
     )
     setFilteredProducts(filtered)
   }, [searchTerm, productsData])
+  
   // Update search term when URL parameter changes
   useEffect(() => {
     setSearchTerm(searchQuery)
   }, [searchQuery])
-
-
-    const getLowestPrice = (product: Product): string => {
-    if (product.variants.length === 0) return "N/A"
-    const lowestPrice = Math.min(...product.variants.map((v) => v.price))
-    return `₹ ${lowestPrice}`
-  }
-
-    const getTotalStock = (product: Product): number => {
-    return product.variants.reduce((total, variant) => total + variant.stock, 0)
-  }
 
   const handleSearch = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
@@ -115,6 +95,14 @@ export default function ProductsPage() {
       console.error("Search Error:", error);
     }
   };
+
+  // Format price to currency
+  const formatPrice = (price: number) => {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR'
+    }).format(price)
+  }
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
@@ -142,11 +130,9 @@ export default function ProductsPage() {
               <TableHead className="w-[80px]">Image</TableHead>
               <TableHead>Name</TableHead>
               <TableHead>Category</TableHead>
-              <TableHead>Subcategory</TableHead>
               <TableHead>Price</TableHead>
               <TableHead>Stock</TableHead>
-              <TableHead>Variants</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead className="text-center">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -163,10 +149,8 @@ export default function ProductsPage() {
                 </TableCell>
                 <TableCell className="font-medium">{product.title}</TableCell>
                 <TableCell>{product?.category?.name}</TableCell>
-                <TableCell>{product.subCategory?.name}</TableCell>
-                <TableCell>{getLowestPrice(product)}</TableCell>
-                <TableCell>{getTotalStock(product)}</TableCell>
-                <TableCell>{product.variants.length}</TableCell>
+                <TableCell className="font-semibold">{formatPrice(product.price)}</TableCell>
+                <TableCell>{product.stock}</TableCell>
                 <TableCell className="text-right place-items-center">
                   <Link href={`/products/${product._id}`} className="flex "><Edit className="h-4 w-4" /></Link>
                 </TableCell>

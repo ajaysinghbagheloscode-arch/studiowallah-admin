@@ -4,16 +4,14 @@ import { useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import Image from "next/image"
 import Link from "next/link"
-import { ChevronLeft, Edit, Star, Trash2, Plus } from "lucide-react"
+import { ChevronLeft, Edit, Star, Trash2, Plus, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { reviews, users, categories, subCategories } from "@/lib/data"
+import { reviews, users } from "@/lib/data"
 import { apiClient } from "@/utils/FetchNodeServices"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
 import toast from "react-hot-toast"
 import {
@@ -22,30 +20,18 @@ import {
   SelectValue,
   SelectContent,
   SelectItem
-} from "@/components/ui/select";
-import { set } from "date-fns"
-
-
-interface ProductVariant {
-  _id: string;
-  description: string;
-  color: string;
-  price: number;
-  stock: number;
-  isGift: boolean;
-  images: string[];
-}
+} from "@/components/ui/select"
+import { Checkbox } from "@/components/ui/checkbox"
 
 interface Product {
   _id: string;
   title: string;
   description: string;
   categoryId: string;
-  subCategoryId: string;
-  category?: { name: string,_id:string };
-  subCategory?: { name: string,_id:string};
+  category?: { name: string, _id: string };
   images: string[];
-  variants: ProductVariant[];
+  stock: number;
+  price: number;
 }
 
 export default function ProductPage({ params }: { params: { productId: string } }) {
@@ -53,10 +39,7 @@ export default function ProductPage({ params }: { params: { productId: string } 
   const { productId } = useParams();
   const [activeTab, setActiveTab] = useState("details")
   const [products, setProducts] = useState<Product | null>(null)
-  const [isAddVariantOpen, setIsAddVariantOpen] = useState(false)
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
-  const [updatevariantstatus, setUpdateVariantStatus] = useState(false)
-  const [updatevariantid, setUpdateVariantId] = useState('')
   const [isEditProductOpen, setIsEditProductOpen] = useState(false)
   const [categories, setCategories] = useState<Array<{ _id: string; name: string }>>([])
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("")
@@ -64,19 +47,17 @@ export default function ProductPage({ params }: { params: { productId: string } 
   const [selectedsubcategoryid, setSelectedSubCategoryId] = useState<string>("")
   const [producttitle, setProductTitle] = useState('')
   const [productdescription, setProductDescription] = useState('')
+  const [productStock, setProductStock] = useState('')
+  const [productPrice, setProductPrice] = useState('')
   const [productimages, setProductImages] = useState<File[]>([]);
-  const [isproductupdatingmessage,setisProductUpdatingMessage] = useState(false)
-
-  const [newVariant, setNewVariant] = useState({
-    description: "",
-    color: "",
-    price: "",
-    stock: "",
-    isGift: false,
-    images: [] as string[]
-  })
-
-  const [isUploading, setIsUploading] = useState(false)
+  const [isproductupdatingmessage, setisProductUpdatingMessage] = useState(false)
+  
+  const [isAddImagesDialogOpen, setIsAddImagesDialogOpen] = useState(false)
+  const [isRemoveImagesDialogOpen, setIsRemoveImagesDialogOpen] = useState(false)
+  const [newImages, setNewImages] = useState<File[]>([])
+  const [selectedImageUrls, setSelectedImageUrls] = useState<string[]>([])
+  const [isAddingImages, setIsAddingImages] = useState(false)
+  const [isRemovingImages, setIsRemovingImages] = useState(false)
 
   const fetchProduct = async () => {
     try {
@@ -89,17 +70,90 @@ export default function ProductPage({ params }: { params: { productId: string } 
     }
   }
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  //   const files = e.target.files;
+  //   if (!files) return;
+
+  //   const selectedFiles = Array.from(files);
+  //   setProductImages(selectedFiles);
+  // };
+
+  const handleNewImagesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files) return;
 
-    // Convert FileList to Array
     const selectedFiles = Array.from(files);
-    setProductImages(selectedFiles);
+    if (selectedFiles.length > 10) {
+      toast.error("Cannot upload more than 10 images at once");
+      return;
+    }
+    setNewImages(selectedFiles);
   };
+
+  const handleAddImages = async () => {
+    if (newImages.length === 0) {
+      toast.error("Please select images to add");
+      return;
+    }
+
+    if (products && products.images.length + newImages.length > 10) {
+      toast.error(`Cannot add ${newImages.length} images. Product already has ${products.images.length} images. Maximum limit is 10.`);
+      return;
+    }
+
+    setIsAddingImages(true);
+    try {
+      const formData = new FormData();
+      newImages.forEach((image) => {
+        formData.append("images", image);
+      });
+
+      const response = await apiClient("PUT", `/api/product/${productId}/images/add`, formData, true);
+      toast.success(response.message || "Images added successfully");
+      fetchProduct();
+      setIsAddImagesDialogOpen(false);
+      setNewImages([]);
+    } catch (error: any) {
+      toast.error(error.message || "Failed to add images");
+      console.error("Add images error:", error);
+    } finally {
+      setIsAddingImages(false);
+    }
+  };
+
+  const handleRemoveImages = async () => {
+    if (selectedImageUrls.length === 0) {
+      toast.error("Please select images to remove");
+      return;
+    }
+
+    setIsRemovingImages(true);
+    console.log("image urls", selectedImageUrls)
+    try {
+      const response = await apiClient("DELETE", `/api/product/${productId}/images/remove`, {
+        data: selectedImageUrls
+      });
+      toast.success(response.message || "Images removed successfully");
+      fetchProduct();
+      setIsRemoveImagesDialogOpen(false);
+      setSelectedImageUrls([]);
+    } catch (error: any) {
+      toast.error(error.message || "Failed to remove images");
+      console.error("Remove images error:", error);
+    } finally {
+      setIsRemovingImages(false);
+    }
+  };
+
+  const handleImageSelection = (imageUrl: string, isChecked: boolean) => {
+    if (isChecked) {
+      setSelectedImageUrls([...selectedImageUrls, imageUrl]);
+    } else {
+      setSelectedImageUrls(selectedImageUrls.filter(url => url !== imageUrl));
+    }
+  };
+
   useEffect(() => {
-
-
     fetchProduct()
   }, [productId])
 
@@ -107,7 +161,6 @@ export default function ProductPage({ params }: { params: { productId: string } 
     setSelectedCategoryId(value)
     setSelectedSubCategoryId("")
     fetchSubcategoriesByCategoryId(value)
-
   }
 
   const handleDelete = async () => {
@@ -122,59 +175,6 @@ export default function ProductPage({ params }: { params: { productId: string } 
       toast.dismiss()
       toast.error("Failed to delete product")
       console.error("Delete failed:", error.message);
-    }
-  };
-  const handleAddVariant = (): void => {
-    setUpdateVariantId("")
-    setNewVariant({
-      description: "",
-      color: "",
-      price: "",
-      stock: "",
-      isGift: false,
-      images: []
-    });
-    setUpdateVariantStatus(false)
-    setIsAddVariantOpen(true)
-  }
-
-  const handleVariantSubmit = async () => {
-    if (!products?._id) return;
-    try {
-      const formData = new FormData();
-      formData.append("description", newVariant.description);
-      formData.append("color", newVariant.color);
-      formData.append("price", newVariant.price);
-      formData.append("stock", newVariant.stock);
-      formData.append("isGift", String(newVariant.isGift));
-
-      // Append images as file paths (not URLs from Cloudinary)
-      const inputFiles = (document.getElementById("variantImages") as HTMLInputElement)?.files;
-      if (inputFiles) {
-        for (let i = 0; i < inputFiles.length; i++) {
-          formData.append("variantImages", inputFiles[i]);
-        }
-      }
-
-      await apiClient("PUT", `/api/product/variant/${products._id}`, formData, true);
-
-      setIsAddVariantOpen(false);
-
-      const response = await apiClient("GET", `/api/Product/${productId}`, false);
-      toast.success("Variant Added succesfully !")
-      setProducts(response?.data);
-
-      setNewVariant({
-        description: "",
-        color: "",
-        price: "",
-        stock: "",
-        isGift: false,
-        images: []
-      });
-    } catch (error: any) {
-      console.error("Failed to add variant:", error);
-      toast.error(error.message || " failed to add variant !")
     }
   };
 
@@ -202,68 +202,6 @@ export default function ProductPage({ params }: { params: { productId: string } 
     return user ? `${user.firstName} ${user.lastName}` : "Unknown User"
   }
 
-  const handleDeleteVariant = async (varientId: string) => {
-    try {
-      const response = await apiClient("DELETE", `/api/product/variant/${products?._id}/${varientId}`);
-
-      if (response.ok) {
-        toast.success("Variant deleted successfully !")
-        fetchProduct()
-      } else {
-        toast.error("Something went wrong")
-      }
-    } catch (error) {
-      toast.error("Serve Error")
-
-    }
-  }
-
-  const handleEditVariant = (variant: any) => {
-    console.log("DDDDDDDDDDDDDDDDDDDDDDD:", variant)
-    setUpdateVariantStatus(true)
-    setNewVariant({
-      description: variant.description,
-      color: variant.color,
-      price: variant.price,
-      stock: variant.stock,
-      isGift: variant.isGift,
-      images: []
-    });
-    setUpdateVariantId(variant._id)
-    setIsAddVariantOpen(true)
-  }
-
-  const handleUpdateVariantSubmit = async () => {
-    const formData = new FormData();
-    formData.append("description", newVariant.description);
-    formData.append("color", newVariant.color);
-    formData.append("price", newVariant.price);
-    formData.append("stock", newVariant.stock);
-    formData.append("isGift", String(newVariant.isGift));
-
-    // Append images as file paths (not URLs from Cloudinary)
-    const inputFiles = (document.getElementById("variantImages") as HTMLInputElement)?.files;
-    if (inputFiles) {
-      for (let i = 0; i < inputFiles.length; i++) {
-        formData.append("variantImages", inputFiles[i]);
-      }
-    }
-    try {
-      const res = await apiClient("PUT", `/api/product/variant/${productId}/${updatevariantid}`, formData, true);
-      if (res.ok) {
-        toast.success("Variant Updated successfully !")
-        fetchProduct()
-      }
-      else {
-        console.error(res)
-      }
-    } catch (e) {
-
-    } finally {
-      setIsAddVariantOpen(false)
-    }
-  }
-
   const fetchSubcategoriesByCategoryId = async (categoryId: string) => {
     try {
       const response = await apiClient("GET", `/api/subcategory/${categoryId}`, null, false);
@@ -283,55 +221,53 @@ export default function ProductPage({ params }: { params: { productId: string } 
     }
   }
 
- const handleEditProduct = () => {
-  setProductTitle(products.title);
-  setProductDescription(products.description);
+  const handleEditProduct = () => {
+    setProductTitle(products.title);
+    setProductDescription(products.description);
+    setProductStock(products.stock.toString());
+    setProductPrice(products.price.toString());
 
-  if (products.category?._id) {
-    setSelectedCategoryId(products.category._id);
-    fetchSubcategoriesByCategoryId(products.category._id);
-  }
+    if (products.category?._id) {
+      setSelectedCategoryId(products.category._id);
+      fetchSubcategoriesByCategoryId(products.category._id);
+    }
 
-  if (products.subCategory?._id) {
-    setSelectedSubCategoryId(products.subCategory._id);
-  }
+    fetchCategory();
+    setIsEditProductOpen(true);
+  };
 
-  fetchCategory();
-  setIsEditProductOpen(true);
-};
-
-
-  const handleChangeSubCategory = (value: string) => {
-    setSelectedSubCategoryId(value)
-  }
-
-  const handleProductEditSubmit = async() => {
+  const handleProductEditSubmit = async () => {
     setisProductUpdatingMessage(true)
     try {
       const formDataToSend = new FormData();
       formDataToSend.append("title", producttitle);
       formDataToSend.append("description", productdescription);
       formDataToSend.append("category", selectedCategoryId);
-      formDataToSend.append("subCategory", selectedsubcategoryid);
+      formDataToSend.append("stock", productStock);
+      formDataToSend.append("price", productPrice);
+      if (selectedsubcategoryid) {
+        formDataToSend.append("subCategory", selectedsubcategoryid);
+      }
 
       productimages.forEach((image) => {
         formDataToSend.append("images", image);
       });
-    const res = await apiClient("PUT", `/api/product/${productId}`, formDataToSend, true);
-    if(res.ok)
-    {
-     toast.success("Product Updated successfully !")
-     fetchProduct()
-    }else{
-      console.error(res)
-    }
+
+      const res = await apiClient("PUT", `/api/product/${productId}`, formDataToSend, true);
+      if (res.ok) {
+        toast.success("Product Updated successfully !")
+        fetchProduct()
+      } else {
+        console.error(res)
+      }
     } catch (error) {
       console.error(error)
     } finally {
-     setIsEditProductOpen(false)
-     setisProductUpdatingMessage(false)
+      setIsEditProductOpen(false)
+      setisProductUpdatingMessage(false)
     }
   }
+
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
       <div className="flex items-center justify-between">
@@ -354,6 +290,7 @@ export default function ProductPage({ params }: { params: { productId: string } 
           </Button>
         </div>
       </div>
+
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <DialogContent>
           <DialogHeader>
@@ -378,10 +315,11 @@ export default function ProductPage({ params }: { params: { productId: string } 
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
       <Tabs defaultValue="details" value={activeTab} onValueChange={setActiveTab}>
         <TabsList>
           <TabsTrigger value="details">Details</TabsTrigger>
-          <TabsTrigger value="variants">Variants ({products?.variants?.length})</TabsTrigger>
+          <TabsTrigger value="images">Images ({products?.images.length || 0})</TabsTrigger>
           <TabsTrigger value="reviews">Reviews ({productReviews.length})</TabsTrigger>
         </TabsList>
 
@@ -393,6 +331,10 @@ export default function ProductPage({ params }: { params: { productId: string } 
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
+                  <h3 className="font-medium text-sm text-muted-foreground">Title</h3>
+                  <p className="font-semibold">{products?.title}</p>
+                </div>
+                <div>
                   <h3 className="font-medium text-sm text-muted-foreground">Description</h3>
                   <p>{products?.description}</p>
                 </div>
@@ -401,12 +343,12 @@ export default function ProductPage({ params }: { params: { productId: string } 
                   <p>{products?.category?.name || "Unknown"}</p>
                 </div>
                 <div>
-                  <h3 className="font-medium text-sm text-muted-foreground">Subcategory</h3>
-                  <p>{products?.subCategory?.name || "Unknown"}</p>
+                  <h3 className="font-medium text-sm text-muted-foreground">Price</h3>
+                  <p>₹{products?.price}</p>
                 </div>
                 <div>
-                  <h3 className="font-medium text-sm text-muted-foreground">Total Variants</h3>
-                  <p>{products?.variants.length}</p>
+                  <h3 className="font-medium text-sm text-muted-foreground">Stock</h3>
+                  <p>{products?.stock}</p>
                 </div>
                 <div>
                   <h3 className="font-medium text-sm text-muted-foreground">Total Reviews</h3>
@@ -457,71 +399,56 @@ export default function ProductPage({ params }: { params: { productId: string } 
           </div>
         </TabsContent>
 
-        <TabsContent value="variants" className="space-y-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle>Product Variants</CardTitle>
-              <Button size="sm" onClick={handleAddVariant}>
+        <TabsContent value="images" className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-lg font-medium">Manage Product Images</h3>
+            <div className="flex gap-2">
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={() => setIsAddImagesDialogOpen(true)}
+                disabled={products?.images.length >= 10}
+              >
                 <Plus className="mr-2 h-4 w-4" />
-                Add Variant
+                Add Images
               </Button>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={() => setIsRemoveImagesDialogOpen(true)}
+                disabled={products?.images.length === 0}
+              >
+                <Trash2 className="mr-2 h-4 w-4" />
+                Remove Images
+              </Button>
+            </div>
+          </div>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Current Images ({products?.images.length || 0}/10)</CardTitle>
+              <CardDescription>
+                Maximum 10 images allowed per product
+              </CardDescription>
             </CardHeader>
             <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-[80px]">Image</TableHead>
-                    <TableHead>Description</TableHead>
-                    <TableHead>Color</TableHead>
-                    <TableHead>Price</TableHead>
-                    <TableHead>Stock</TableHead>
-                    <TableHead>Gift</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {products?.variants.map((variant: any) => (
-                    <TableRow key={variant._id}>
-                      <TableCell>
-                        <Image
-                          src={variant.images[0] || "/placeholder.svg"}
-                          alt={variant.description}
-                          width={40}
-                          height={40}
-                          className="rounded-md object-cover"
-                          priority
-                        />
-
-                      </TableCell>
-                      <TableCell className="font-medium">{variant.description}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <div className="h-4 w-4 rounded-full border" style={{ backgroundColor: variant.color }} />
-                          {variant.color}
-                        </div>
-                      </TableCell>
-                      <TableCell>₹{variant.price.toFixed(2)}</TableCell>
-                      <TableCell>{variant.stock}</TableCell>
-                      <TableCell>{variant.isGift ? "Yes" : "No"}</TableCell>
-                      <TableCell className="text-right">
-                        <Button variant="ghost" size="sm" onClick={() => handleEditVariant(variant)}>
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" size="sm" onClick={() => handleDeleteVariant(variant._id,)}>
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                  {products?.variants.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={7} className="text-center py-4">
-                        No variants available
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                {products?.images.map((image, index) => (
+                  <div key={index} className="relative aspect-square overflow-hidden rounded-md border">
+                    <Image
+                      src={image || "/placeholder.svg"}
+                      alt={`${products?.title} - Image ${index + 1}`}
+                      fill
+                      className="object-cover"
+                    />
+                  </div>
+                ))}
+                {products?.images.length === 0 && (
+                  <div className="col-span-full flex items-center justify-center h-40 border rounded-md">
+                    <p className="text-muted-foreground">No images available</p>
+                  </div>
+                )}
+              </div>
             </CardContent>
           </Card>
         </TabsContent>
@@ -580,79 +507,6 @@ export default function ProductPage({ params }: { params: { productId: string } 
         </TabsContent>
       </Tabs>
 
-      <Dialog open={isAddVariantOpen} onOpenChange={setIsAddVariantOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{updatevariantstatus ? "Update Variant" : "Add New Variant"}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label>Description</Label>
-              <Input
-                placeholder="Enter variant description"
-                value={newVariant.description}
-                onChange={(e) => setNewVariant({ ...newVariant, description: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Color</Label>
-              <Input
-                placeholder="Enter color"
-                value={newVariant.color}
-                onChange={(e) => setNewVariant({ ...newVariant, color: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Price</Label>
-              <Input
-                type="number"
-                placeholder="Enter price"
-                value={newVariant.price}
-                onChange={(e) => setNewVariant({ ...newVariant, price: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Stock</Label>
-              <Input
-                type="number"
-                placeholder="Enter stock quantity"
-                value={newVariant.stock}
-                onChange={(e) => setNewVariant({ ...newVariant, stock: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="variantImages">Upload Variant Images</Label>
-              <Input id="variantImages" type="file" multiple />
-            </div>
-            <div className="flex items-center space-x-2">
-              <Switch
-                id="gift-mode"
-                checked={newVariant.isGift}
-                onCheckedChange={(checked) => setNewVariant({ ...newVariant, isGift: checked })}
-              />
-              <Label htmlFor="gift-mode">Mark as Gift</Label>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsAddVariantOpen(false)}>
-              Cancel
-            </Button>
-            {updatevariantstatus ?
-              <Button onClick={handleUpdateVariantSubmit}>
-                Update Variant
-              </Button>
-              :
-              <Button onClick={handleVariantSubmit}>
-                Add Variant
-              </Button>
-            }
-
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-
-      {/* this dialog for edit product */}
       <Dialog open={isEditProductOpen} onOpenChange={setIsEditProductOpen}>
         <DialogContent>
           <DialogHeader>
@@ -676,6 +530,24 @@ export default function ProductPage({ params }: { params: { productId: string } 
               />
             </div>
             <div className="space-y-2">
+              <Label>Price</Label>
+              <Input
+                type="number"
+                placeholder="Enter price"
+                value={productPrice}
+                onChange={(e) => setProductPrice(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Stock</Label>
+              <Input
+                type="number"
+                placeholder="Enter stock quantity"
+                value={productStock}
+                onChange={(e) => setProductStock(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
               <Label htmlFor="categoryId">Category</Label>
               <Select
                 value={selectedCategoryId}
@@ -693,43 +565,134 @@ export default function ProductPage({ params }: { params: { productId: string } 
                   ))}
                 </SelectContent>
               </Select>
-
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="subCategoryId">Subcategory</Label>
-              <Select
-                value={selectedsubcategoryid}
-                onValueChange={handleChangeSubCategory}
-                disabled={subCategories?.length == 0}
-                required
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select a subcategory" />
-                </SelectTrigger>
-                <SelectContent>
-                  {subCategories.map((subCategory) => (
-                    <SelectItem key={subCategory._id} value={subCategory._id}>
-                      {subCategory.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
+            {/* <div className="space-y-2">
               <Label htmlFor="productImages">Update Product Images</Label>
               <Input id="productImages" type="file" multiple onChange={handleFileChange} />
-            </div>
+            </div> */}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsEditProductOpen(false)}>
               Cancel
             </Button>
-
             <Button onClick={handleProductEditSubmit}>
-             {isproductupdatingmessage?"Updating...":"Update Product"}
+              {isproductupdatingmessage ? "Updating..." : "Update Product"}
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
+      <Dialog open={isAddImagesDialogOpen} onOpenChange={setIsAddImagesDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Product Images</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>Current Images: {products?.images.length || 0}/10</Label>
+              <p className="text-sm text-muted-foreground">
+                You can add up to {10 - (products?.images.length || 0)} more images
+              </p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="newImages">Select Images to Add</Label>
+              <Input 
+                id="newImages" 
+                type="file" 
+                multiple 
+                accept="image/*"
+                onChange={handleNewImagesChange}
+              />
+            </div>
+            {newImages.length > 0 && (
+              <div className="space-y-2">
+                <Label>Selected Images ({newImages.length})</Label>
+                <div className="grid grid-cols-3 gap-2">
+                  {newImages.map((file, index) => (
+                    <div key={index} className="relative aspect-square overflow-hidden rounded-md border">
+                      <Image
+                        src={URL.createObjectURL(file)}
+                        alt={`Preview ${index + 1}`}
+                        fill
+                        className="object-cover"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => {
+              setIsAddImagesDialogOpen(false);
+              setNewImages([]);
+            }}>
+              Cancel
+            </Button>
+            <Button onClick={handleAddImages} disabled={isAddingImages || newImages.length === 0}>
+              {isAddingImages ? "Adding..." : "Add Images"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
+      <Dialog open={isRemoveImagesDialogOpen} onOpenChange={setIsRemoveImagesDialogOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Remove Product Images</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>Select images to remove</Label>
+              <p className="text-sm text-muted-foreground">
+                Check the images you want to remove from this product
+              </p>
+            </div>
+            {products?.images && products.images.length > 0 ? (
+              <div className="grid grid-cols-3 gap-4 max-h-80 overflow-y-auto">
+                {products.images.map((image, index) => (
+                  <div key={index} className="relative">
+                    <div className="relative aspect-square overflow-hidden rounded-md border">
+                      <Image
+                        src={image || "/placeholder.svg"}
+                        alt={`Image ${index + 1}`}
+                        fill
+                        className="object-cover"
+                      />
+                    </div>
+                    <div className="absolute top-2 right-2">
+                      <Checkbox
+                        checked={selectedImageUrls.includes(image)}
+                        onCheckedChange={(checked) => handleImageSelection(image, checked as boolean)}
+                        className="bg-white"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-center text-muted-foreground py-8">No images to remove</p>
+            )}
+            {selectedImageUrls.length > 0 && (
+              <p className="text-sm text-muted-foreground">
+                {selectedImageUrls.length} image(s) selected for removal
+              </p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => {
+              setIsRemoveImagesDialogOpen(false);
+              setSelectedImageUrls([]);
+            }}>
+              Cancel
+            </Button>
+            <Button 
+              variant="destructive" 
+              onClick={handleRemoveImages} 
+              disabled={isRemovingImages || selectedImageUrls.length === 0}
+            >
+              {isRemovingImages ? "Removing..." : `Remove ${selectedImageUrls.length} Image(s)`}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
