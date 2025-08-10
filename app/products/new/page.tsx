@@ -15,6 +15,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { MultiFileUpload } from "@/components/ui/multi-file-upload"
 import { apiClient } from "@/utils/FetchNodeServices"
 import toast from 'react-hot-toast'
+import dynamic from "next/dynamic";
+const MDEditor = dynamic(() => import("@uiw/react-md-editor"), { ssr: false });
+
 
 export default function NewProductPage() {
   const router = useRouter()
@@ -128,14 +131,14 @@ export default function NewProductPage() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="description">Description</Label>
-                  <Textarea
-                    id="description"
-                    name="description"
-                    placeholder="Enter product description"
-                    value={formData.description}
-                    onChange={handleChange}
-                    required
-                  />
+                  <div className="border rounded-md p-2" data-color-mode="dark">
+                    <MDEditor
+                      value={formData.description}
+                      onChange={(val) =>
+                        setFormData((prev) => ({ ...prev, description: val || "" }))
+                      }
+                    />
+                  </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="space-y-2">
