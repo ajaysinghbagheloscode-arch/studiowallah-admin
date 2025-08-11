@@ -22,6 +22,9 @@ import {
   SelectItem
 } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
+import dynamic from "next/dynamic";
+const MDEditor = dynamic(() => import("@uiw/react-md-editor"), { ssr: false });
+
 
 interface Product {
   _id: string;
@@ -160,7 +163,6 @@ export default function ProductPage({ params }: { params: { productId: string } 
   const handleSelectedCategory = (value: string) => {
     setSelectedCategoryId(value)
     setSelectedSubCategoryId("")
-    fetchSubcategoriesByCategoryId(value)
   }
 
   const handleDelete = async () => {
@@ -202,15 +204,6 @@ export default function ProductPage({ params }: { params: { productId: string } 
     return user ? `${user.firstName} ${user.lastName}` : "Unknown User"
   }
 
-  const fetchSubcategoriesByCategoryId = async (categoryId: string) => {
-    try {
-      const response = await apiClient("GET", `/api/subcategory/${categoryId}`, null, false);
-      setSubCategories(response.data);
-    } catch (error: any) {
-      console.error("Subcategory fetch error:", error.message);
-      toast.error("No subcategory !!")
-    }
-  };
 
   const fetchCategory = async () => {
     try {
@@ -229,7 +222,6 @@ export default function ProductPage({ params }: { params: { productId: string } 
 
     if (products.category?._id) {
       setSelectedCategoryId(products.category._id);
-      fetchSubcategoriesByCategoryId(products.category._id);
     }
 
     fetchCategory();
@@ -523,29 +515,34 @@ export default function ProductPage({ params }: { params: { productId: string } 
             </div>
             <div className="space-y-2">
               <Label>Description</Label>
-              <Input
-                placeholder="Description"
-                value={productdescription}
-                onChange={(e) => setProductDescription(e.target.value)}
-              />
+              <div className="border rounded-md p-2" data-color-mode="light">
+                <MDEditor
+                  value={productdescription}
+                  onChange={(value) => {
+                    setProductDescription(value || "");
+                  }}
+                />
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label>Price</Label>
-              <Input
-                type="number"
-                placeholder="Enter price"
-                value={productPrice}
-                onChange={(e) => setProductPrice(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Stock</Label>
-              <Input
-                type="number"
-                placeholder="Enter stock quantity"
-                value={productStock}
-                onChange={(e) => setProductStock(e.target.value)}
-              />
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Price</Label>
+                <Input
+                  type="number"
+                  placeholder="Enter price"
+                  value={productPrice}
+                  onChange={(e) => setProductPrice(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Stock</Label>
+                <Input
+                  type="number"
+                  placeholder="Enter stock quantity"
+                  value={productStock}
+                  onChange={(e) => setProductStock(e.target.value)}
+                />
+              </div>
             </div>
             <div className="space-y-2">
               <Label htmlFor="categoryId">Category</Label>
