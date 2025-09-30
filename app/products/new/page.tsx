@@ -4,7 +4,7 @@ import type React from "react"
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { ChevronLeft } from "lucide-react"
+import { ChevronLeft, Plus, Trash2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -29,9 +29,12 @@ export default function NewProductPage() {
     price: "",
     stock: "",
     images: [null] as (File | null)[],
+    faqs: [{ question: "", answer: "" }] as Array<{ question: string; answer: string }>,
+    pdf: null as File | null,
   })
   const [categories, setCategories] = useState<Array<{ _id: string; name: string }>>([])
   const [selectedcategoryid, setSelectedCategoryId] = useState<string | null>(null)
+  const maxFaqs = 10
 
   const fetchCategory = async () => {
     try {
@@ -55,6 +58,35 @@ export default function NewProductPage() {
     setFormData((prev) => ({ ...prev, images: files }))
   }
 
+  const handlePdfChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0] || null
+    setFormData((prev) => ({ ...prev, pdf: file }))
+  }
+
+  const handleClearPdf = () => {
+    setFormData((prev) => ({ ...prev, pdf: null }))
+  }
+
+  const handleAddFaq = () => {
+    setFormData((prev) => ({ ...prev, faqs: [...prev.faqs, { question: "", answer: "" }] }))
+  }
+
+  const handleRemoveFaq = (index: number) => {
+    setFormData((prev) => ({ ...prev, faqs: prev.faqs.filter((_, i) => i !== index) }))
+  }
+
+  const handleFaqChange = (
+    index: number,
+    field: "question" | "answer",
+    value: string
+  ) => {
+    setFormData((prev) => {
+      const nextFaqs = [...prev.faqs]
+      nextFaqs[index] = { ...nextFaqs[index], [field]: value }
+      return { ...prev, faqs: nextFaqs }
+    })
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsLoading(true)
@@ -64,12 +96,17 @@ export default function NewProductPage() {
     formDataToSend.append("description", formData.description);
     formDataToSend.append("price", formData.price);
     formDataToSend.append("stock", formData.stock);
-    
+    const faqsFiltered = formData.faqs.filter(f => (f.question?.trim() || f.answer?.trim()))
+    formDataToSend.append("faqs", JSON.stringify(faqsFiltered));
+
     if (selectedcategoryid) {
       formDataToSend.append("categoryId", selectedcategoryid);
     }
 
-    // Append product images
+    if (formData.pdf) {
+      formDataToSend.append("pdf", formData.pdf)
+    }
+
     formData.images.forEach((image) => {
       if (image) {
         formDataToSend.append(`images`, image)
@@ -81,7 +118,7 @@ export default function NewProductPage() {
       if (response.ok) {
         toast.success("Product created successfully")
       }
-      router.back(); // Go back after successful creation
+      router.back();
     } catch (error: any) {
       toast.error("Failed to create product. Please try again.")
       console.error("Error creating product:", error.message);
@@ -139,6 +176,7 @@ export default function NewProductPage() {
                       }
                     />
                   </div>
+                  <p className="text-xs text-muted-foreground">Tip: You can use markdown to format the description.</p>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="space-y-2">
@@ -187,6 +225,91 @@ export default function NewProductPage() {
                       required
                     />
                   </div>
+                </div>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label>FAQs</Label>
+                      <p className="text-xs text-muted-foreground">Add common questions and answers about this product.</p>
+                    </div>
+                    <Button
+                      title={formData.faqs.length >= maxFaqs ? "Maximum FAQs reached" : "Add another FAQ"}
+                      type="button" variant="outline" size="sm" onClick={handleAddFaq}
+                      disabled={formData.faqs.length >= maxFaqs}
+                    >
+                      <Plus className="mr-2 h-4 w-4" /> Add FAQ
+                    </Button>
+                  </div>
+
+                  <div className="space-y-4">
+                    {formData.faqs.map((faq, index) => (
+                      <div
+                        key={index}
+                        className="border rounded-md p-4 bg-muted/30"
+                      >
+                        <div className="flex items-center justify-between -mt-2 -mb-1">
+                          <span className="inline-flex items-center justify-center text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
+                            FAQ #{index + 1}
+                          </span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleRemoveFaq(index)}
+                            disabled={formData.faqs.length <= 1}
+                            title={formData.faqs.length <= 1 ? "At least one FAQ required" : "Remove this FAQ"}
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </div>
+
+                        <div className="space-y-2 mt-2">
+                          <div>
+                            <Label htmlFor={`faq-question-${index}`}>Question</Label>
+                            <Input
+                              id={`faq-question-${index}`}
+                              placeholder="Enter a common question"
+                              value={faq.question}
+                              onChange={(e) => handleFaqChange(index, "question", e.target.value)}
+                              required
+                            />
+                          </div>
+
+                          <div className=" mt-2">
+                            <Label htmlFor={`faq-answer-${index}`}>Answer</Label>
+                            <Textarea
+                              id={`faq-answer-${index}`}
+                              placeholder="Provide a helpful answer"
+                              value={faq.answer}
+                              onChange={(e) => handleFaqChange(index, "answer", e.target.value)}
+                              rows={4}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                    <p className="text-xs text-muted-foreground">{formData.faqs.length}/{maxFaqs} FAQs</p>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="pdf">Attach PDF (optional)</Label>
+                  <Input
+                    id="pdf"
+                    name="pdf"
+                    type="file"
+                    accept="application/pdf"
+                    onChange={handlePdfChange}
+                  />
+                  {formData.pdf && (
+                    <div className="flex items-center justify-between rounded-md border p-2 bg-muted/30">
+                      <p className="text-sm text-muted-foreground truncate mr-2">{formData.pdf.name}</p>
+                      <Button type="button" size="icon" variant="ghost" onClick={handleClearPdf} title="Remove PDF">
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  )}
+                  <p className="text-xs text-muted-foreground">Only PDF files are allowed. Max size 10MB (recommended).</p>
                 </div>
               </CardContent>
               <CardFooter className="flex justify-between">
