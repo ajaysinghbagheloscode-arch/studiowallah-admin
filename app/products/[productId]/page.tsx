@@ -35,6 +35,9 @@ interface Product {
   images: string[];
   stock: number;
   price: number;
+  faqs?: Array<{ question: string; answer: string }>;
+  pdf?: string;
+  brochure?: string;
 }
 
 export default function ProductPage({ params }: { params: { productId: string } }) {
@@ -389,6 +392,50 @@ export default function ProductPage({ params }: { params: { productId: string } 
               </CardContent>
             </Card>
           </div>
+
+          {products?.faqs && products.faqs.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>FAQs</CardTitle>
+                <CardDescription>Common questions and answers about this product</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {products.faqs.map((faq, idx) => (
+                    <div key={idx} className="rounded-md border p-3 bg-muted/30">
+                      <p className="font-medium">Q. {faq.question}</p>
+                      {faq.answer && (
+                        <p className="text-sm text-muted-foreground mt-1">A. {faq.answer}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {(products?.pdf || products?.brochure) && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Product Brochure</CardTitle>
+                <CardDescription>Embedded PDF viewer with a fallback open link</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="rounded-md border overflow-hidden">
+                  <iframe
+                    src={(products.pdf || products.brochure) as string}
+                    className="w-full h-[600px]"
+                    title="Product Brochure"
+                  />
+                </div>
+                <div className="mt-2 text-right">
+                  <Link href={(products.pdf || products.brochure) as string} target="_blank" className="text-primary hover:underline">
+                    Open in new tab
+                  </Link>
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </TabsContent>
 
         <TabsContent value="images" className="space-y-4">
@@ -438,59 +485,6 @@ export default function ProductPage({ params }: { params: { productId: string } 
                 {products?.images.length === 0 && (
                   <div className="col-span-full flex items-center justify-center h-40 border rounded-md">
                     <p className="text-muted-foreground">No images available</p>
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="reviews" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Product Reviews</CardTitle>
-              {averageRating > 0 && (
-                <CardDescription>
-                  Average Rating: {averageRating.toFixed(1)} / 5
-                  <div className="flex items-center mt-1">
-                    {Array.from({ length: 5 }).map((_, i) => (
-                      <Star
-                        key={i}
-                        className={`h-4 w-4 ${i < Math.floor(averageRating) ? "fill-primary text-primary" : "text-muted-foreground"
-                          }`}
-                      />
-                    ))}
-                  </div>
-                </CardDescription>
-              )}
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {productReviews.map((review) => (
-                  <div key={review.id} className="border rounded-lg p-4">
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <h3 className="font-medium">{getUserName(review.userId)}</h3>
-                        <div className="flex items-center mt-1">
-                          {Array.from({ length: 5 }).map((_, i) => (
-                            <Star
-                              key={i}
-                              className={`h-4 w-4 ${i < review.rating ? "fill-primary text-primary" : "text-muted-foreground"
-                                }`}
-                            />
-                          ))}
-                        </div>
-                      </div>
-                      <Button variant="ghost" size="sm">
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                    <p className="mt-2 text-sm">{review.text}</p>
-                  </div>
-                ))}
-                {productReviews.length === 0 && (
-                  <div className="text-center py-8">
-                    <p className="text-muted-foreground">No reviews yet</p>
                   </div>
                 )}
               </div>
